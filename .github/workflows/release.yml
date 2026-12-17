@@ -1,0 +1,97 @@
+name: Release Desktop (Windows & macOS)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag name (e.g. v2.3.0)'
+        required: true
+        default: 'v2.3.0'
+
+permissions:
+  contents: write
+
+jobs:
+  prepare-release:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve tag and ensure GitHub Release exists
+        id: resolve
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.release_tag }}"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          if ! gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release create "${TAG}" \
+              --target "${{ github.sha }}" \
+              --title "qPCRtools Workbench ${TAG}" \
+              --notes "Local-first MIQE 2.0 RT-qPCR Workbench (${TAG}) built with Tauri v2 + React/TypeScript for Windows (x64 .exe/.msi) and macOS (Apple Silicon arm64 & Intel x64 .dmg)."
+          fi
+
+  build-tauri:
+    needs: prepare-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-latest
+            target: aarch64-apple-darwin
+            args: '--target aarch64-apple-darwin'
+            artifact_name: qpcrtools-macos-arm64
+          - platform: macos-latest
+            target: x86_64-apple-darwin
+            args: '--target x86_64-apple-darwin'
+            artifact_name: qpcrtools-macos-x64
+          - platform: windows-latest
+            target: ''
+            args: ''
+            artifact_name: qpcrtools-windows-x64
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: 'apps/desktop/src-tauri -> target'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:core
+      - run: npm run build:web
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          tagName: ${{ needs.prepare-release.outputs.tag }}
+          releaseName: 'qPCRtools Workbench ${{ needs.prepare-release.outputs.tag }}'
+          releaseBody: 'Local-first MIQE 2.0 RT-qPCR Workbench built with Tauri v2 + React/TypeScript for Windows (x64) and macOS (Apple Silicon & Intel).'
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: |
+            apps/desktop/src-tauri/target/**/release/bundle/dmg/*.dmg
+            apps/desktop/src-tauri/target/**/release/bundle/nsis/*.exe
+            apps/desktop/src-tauri/target/**/release/bundle/msi/*.msi
+            apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: warn

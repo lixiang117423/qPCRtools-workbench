@@ -1,0 +1,13 @@
+{
+  "name": "@qpcrtools/desktop",
+  "version": "2.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.5.0"
+  }
+}

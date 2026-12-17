@@ -1,0 +1,27 @@
+{
+  "name": "qpcrtools-workbench",
+  "version": "2.3.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:core": "vitest run packages/qpcr-core",
+    "dev:web": "npm run dev --workspace=@qpcrtools/web",
+    "build:web": "npm run build --workspace=@qpcrtools/web",
+    "dev:desktop": "npm run tauri:dev --workspace=@qpcrtools/desktop",
+    "build:desktop": "npm run build:web && npm run tauri:build --workspace=@qpcrtools/desktop",
+    "validate:core": "tsx packages/qpcr-core/src/validation/run-validation.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.3"
+  }
+}

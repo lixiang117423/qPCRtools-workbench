@@ -1,0 +1,39 @@
+Bio-Rad CFX96 Real-Time System
+Run Date,2026-12-17
+Well,Fluor,Target,Content,Sample,BioRep,TechRep,Cq
+A01,SYBR,Beta Actin,Unkn,0,1,1,18.23
+A02,SYBR,Beta Actin,Unkn,0,1,2,18.31
+A03,SYBR,Beta Actin,Unkn,0,1,3,18.19
+A04,SYBR,fos-glo-myc,Unkn,0,1,1,22.45
+A05,SYBR,fos-glo-myc,Unkn,0,1,2,22.52
+A06,SYBR,fos-glo-myc,Unkn,0,1,3,22.38
+B01,SYBR,Beta Actin,Unkn,24,1,1,18.15
+B02,SYBR,Beta Actin,Unkn,24,1,2,18.28
+B03,SYBR,Beta Actin,Unkn,24,1,3,18.22
+B04,SYBR,fos-glo-myc,Unkn,24,1,1,20.12
+B05,SYBR,fos-glo-myc,Unkn,24,1,2,20.05
+B06,SYBR,fos-glo-myc,Unkn,24,1,3,20.18
+C01,SYBR,Beta Actin,Unkn,48,1,1,18.3
+C02,SYBR,Beta Actin,Unkn,48,1,2,18.25
+C03,SYBR,Beta Actin,Unkn,48,1,3,18.35
+C04,SYBR,fos-glo-myc,Unkn,48,1,1,19.45
+C05,SYBR,fos-glo-myc,Unkn,48,1,2,19.52
+C06,SYBR,fos-glo-myc,Unkn,48,1,3,19.38
+D01,SYBR,Beta Actin,Unkn,0,2,1,18.2
+D02,SYBR,Beta Actin,Unkn,0,2,2,18.18
+D03,SYBR,Beta Actin,Unkn,0,2,3,18.26
+D04,SYBR,fos-glo-myc,Unkn,0,2,1,22.4
+D05,SYBR,fos-glo-myc,Unkn,0,2,2,22.48
+D06,SYBR,fos-glo-myc,Unkn,0,2,3,22.35
+E01,SYBR,Beta Actin,Unkn,24,2,1,18.22
+E02,SYBR,Beta Actin,Unkn,24,2,2,18.19
+E03,SYBR,Beta Actin,Unkn,24,2,3,18.28
+E04,SYBR,fos-glo-myc,Unkn,24,2,1,20.08
+E05,SYBR,fos-glo-myc,Unkn,24,2,2,20.15
+E06,SYBR,fos-glo-myc,Unkn,24,2,3,20.02
+F01,SYBR,Beta Actin,Unkn,48,2,1,18.28
+F02,SYBR,Beta Actin,Unkn,48,2,2,18.32
+F03,SYBR,Beta Actin,Unkn,48,2,3,18.24
+F04,SYBR,fos-glo-myc,Unkn,48,2,1,19.42
+F05,SYBR,fos-glo-myc,Unkn,48,2,2,19.48
+F06,SYBR,fos-glo-myc,Unkn,48,2,3,19.35
