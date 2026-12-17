@@ -1,6 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { BookmarkPlus, Palette, Sliders, SquareMousePointer } from 'lucide-react';
 import {
+  buildAutoReplicateUpdates,
+  buildDilutionSeriesUpdates,
   uniqueOrdered,
   type ArrayNormalizationMode,
   type ChartType,
@@ -9,6 +11,7 @@ import {
   type ErrorBarType,
   type PAdjustMethod,
   type QuantMethod,
+  type SeriesFillDirection,
   type SignificanceDisplay,
   type StatScale,
   type StatTestMethod,
@@ -30,15 +33,45 @@ export const RightInspectorPanel: React.FC = () => {
   const updateAnalysisConfig = useWorkbenchStore((s) => s.updateAnalysisConfig);
   const updateChartStyle = useWorkbenchStore((s) => s.updateChartStyle);
   const updateWellsBatch = useWorkbenchStore((s) => s.updateWellsBatch);
+  const updateWellsIndividual = useWorkbenchStore((s) => s.updateWellsIndividual);
   const saveAnalysisSnapshot = useWorkbenchStore((s) => s.saveAnalysisSnapshot);
 
   const [batchGene, setBatchGene] = useState('');
   const [batchGroup, setBatchGroup] = useState('');
+  const [batchBioRep, setBatchBioRep] = useState('');
+  const [batchTechRep, setBatchTechRep] = useState('');
+  const [batchSampleName, setBatchSampleName] = useState('');
+  const [batchConc, setBatchConc] = useState('');
   const [batchFactor2, setBatchFactor2] = useState('');
   const [batchBlockId, setBatchBlockId] = useState('');
   const [batchRole, setBatchRole] = useState<WellRole>('unknown');
   const [excludeReason, setExcludeReason] = useState('');
   const [showAdvancedNorm, setShowAdvancedNorm] = useState(false);
+
+  // 自动递增填充状态（BioRep × TechRep 与标曲稀释梯度）
+  const [seriesStartBio, setSeriesStartBio] = useState(1);
+  const [seriesTechCount, setSeriesTechCount] = useState(3);
+  const [seriesDir, setSeriesDir] = useState<SeriesFillDirection>('row_major');
+  const [seriesPrefix, setSeriesPrefix] = useState('');
+  const [dilStartConc, setDilStartConc] = useState(10000);
+  const [dilFactor, setDilFactor] = useState(4);
+  const [dilTechCount, setDilTechCount] = useState(3);
+
+  // 选中单个孔位时自动回填所有字段，方便直接修改并保存
+  useEffect(() => {
+    if (!plate || selectedWellIds.length !== 1) return;
+    const w = plate.wells.find((x) => x.well === selectedWellIds[0]);
+    if (!w) return;
+    setBatchGene(w.gene);
+    setBatchGroup(w.group);
+    setBatchBioRep(w.bioRep);
+    setBatchTechRep(w.techRep);
+    setBatchSampleName(w.sampleName ?? '');
+    setBatchRole(w.role);
+    setBatchConc(w.concentration !== null && w.concentration !== undefined ? String(w.concentration) : '');
+    setBatchFactor2(w.factor2 ?? '');
+    setBatchBlockId(w.blockId ?? '');
+  }, [plate, selectedWellIds]);
 
   const assumptionSummary = useMemo(() => {
     const checks = Object.values(expressionResult?.assumptionChecks ?? {});
@@ -799,6 +832,241 @@ export const RightInspectorPanel: React.FC = () => {
                       </button>
                     </div>
                   </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <div>
+                      <label className="block text-xs mb-1" style={{ color: 'var(--text-muted)' }}>
+                        BioRep
+                      </label>
+                      <div className="flex gap-1">
+                        <input
+                          type="text"
+                          value={batchBioRep}
+                          onChange={(e) => setBatchBioRep(e.target.value)}
+                          placeholder="1"
+                          className={inputCls}
+                          style={inputStyle}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => batchBioRep.trim() && updateWellsBatch(plate.id, selectedWellIds, { bioRep: batchBioRep.trim() })}
+                          className="px-2 rounded-md text-white text-[11px] shrink-0"
+                          style={{ backgroundColor: 'var(--accent)' }}
+                        >
+                          Set
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs mb-1" style={{ color: 'var(--text-muted)' }}>
+                        TechRep
+                      </label>
+                      <div className="flex gap-1">
+                        <input
+                          type="text"
+                          value={batchTechRep}
+                          onChange={(e) => setBatchTechRep(e.target.value)}
+                          placeholder="1"
+                          className={inputCls}
+                          style={inputStyle}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => batchTechRep.trim() && updateWellsBatch(plate.id, selectedWellIds, { techRep: batchTechRep.trim() })}
+                          className="px-2 rounded-md text-white text-[11px] shrink-0"
+                          style={{ backgroundColor: 'var(--accent)' }}
+                        >
+                          Set
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs mb-1" style={{ color: 'var(--text-muted)' }}>
+                      Sample Name / Concentration
+                    </label>
+                    <div className="grid grid-cols-2 gap-1">
+                      <input
+                        type="text"
+                        value={batchSampleName}
+                        onChange={(e) => setBatchSampleName(e.target.value)}
+                        placeholder="Sample ID"
+                        className={inputCls}
+                        style={inputStyle}
+                      />
+                      <input
+                        type="number"
+                        step="any"
+                        value={batchConc}
+                        onChange={(e) => setBatchConc(e.target.value)}
+                        placeholder="Std Conc"
+                        className={inputCls}
+                        style={inputStyle}
+                      />
+                    </div>
+                  </div>
+
+                  {selectedWellIds.length === 1 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const concNum = batchConc.trim() ? Number(batchConc.trim()) : null;
+                        updateWellsBatch(plate.id, selectedWellIds, {
+                          gene: batchGene.trim() || 'Unassigned',
+                          group: batchGroup.trim() || 'Unassigned',
+                          bioRep: batchBioRep.trim() || '1',
+                          techRep: batchTechRep.trim() || '1',
+                          sampleName: batchSampleName.trim() || undefined,
+                          role: batchRole,
+                          concentration: concNum !== null && Number.isFinite(concNum) ? concNum : null,
+                          factor2: batchFactor2.trim() || undefined,
+                          blockId: batchBlockId.trim() || undefined,
+                        });
+                      }}
+                      className="w-full py-1.5 rounded-md text-xs font-semibold text-white"
+                      style={{ backgroundColor: 'var(--accent)' }}
+                    >
+                      Save All Fields for {selectedWellIds[0]}
+                    </button>
+                  )}
+
+                  {/* 自动递增填充：BioRep × TechRep */}
+                  {selectedWellIds.length >= 2 && (
+                    <div className="pt-2 border-t space-y-2" style={{ borderColor: 'var(--border-subtle)' }}>
+                      <div className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
+                        Auto-Fill BioRep × TechRep Series
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <div>
+                          <label className="block text-[11px] mb-0.5" style={{ color: 'var(--text-muted)' }}>Start BioRep</label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={seriesStartBio}
+                            onChange={(e) => setSeriesStartBio(Math.max(1, Number(e.target.value) || 1))}
+                            className={inputCls}
+                            style={inputStyle}
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] mb-0.5" style={{ color: 'var(--text-muted)' }}>TechReps / Bio</label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={seriesTechCount}
+                            onChange={(e) => setSeriesTechCount(Math.max(1, Number(e.target.value) || 1))}
+                            className={inputCls}
+                            style={inputStyle}
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] mb-0.5" style={{ color: 'var(--text-muted)' }}>Fill Order</label>
+                          <select
+                            value={seriesDir}
+                            onChange={(e) => setSeriesDir(e.target.value as SeriesFillDirection)}
+                            className={inputCls}
+                            style={inputStyle}
+                          >
+                            <option value="row_major">Row-major (A1→A12)</option>
+                            <option value="col_major">Col-major (A1→H1)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] mb-0.5" style={{ color: 'var(--text-muted)' }}>Sample Prefix</label>
+                          <input
+                            type="text"
+                            value={seriesPrefix}
+                            onChange={(e) => setSeriesPrefix(e.target.value)}
+                            placeholder="e.g. Ctrl_"
+                            className={inputCls}
+                            style={inputStyle}
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updates = buildAutoReplicateUpdates(plate.wells, selectedWellIds, {
+                            startBioRep: seriesStartBio,
+                            techRepsPerBioRep: seriesTechCount,
+                            direction: seriesDir,
+                            samplePrefix: seriesPrefix,
+                            gene: batchGene.trim() || undefined,
+                            group: batchGroup.trim() || undefined,
+                          });
+                          updateWellsIndividual(
+                            plate.id,
+                            updates,
+                            `Auto-filled BioRep × TechRep across ${selectedWellIds.length} wells`
+                          );
+                        }}
+                        className="w-full py-1.5 rounded-md text-xs font-medium text-white"
+                        style={{ backgroundColor: 'var(--accent)' }}
+                      >
+                        Auto-Fill Replicates ({selectedWellIds.length} wells)
+                      </button>
+
+                      <div className="pt-2 border-t space-y-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+                        <div className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
+                          Auto-Fill Standard Dilution Series
+                        </div>
+                        <div className="grid grid-cols-3 gap-1">
+                          <input
+                            type="number"
+                            value={dilStartConc}
+                            onChange={(e) => setDilStartConc(Math.max(1e-6, Number(e.target.value) || 1000))}
+                            placeholder="Start"
+                            title="Starting Concentration"
+                            className={inputCls}
+                            style={inputStyle}
+                          />
+                          <input
+                            type="number"
+                            min={1.1}
+                            step={0.5}
+                            value={dilFactor}
+                            onChange={(e) => setDilFactor(Math.max(1.1, Number(e.target.value) || 4))}
+                            placeholder="Fold"
+                            title="Dilution Fold (e.g. 4 or 10)"
+                            className={inputCls}
+                            style={inputStyle}
+                          />
+                          <input
+                            type="number"
+                            min={1}
+                            value={dilTechCount}
+                            onChange={(e) => setDilTechCount(Math.max(1, Number(e.target.value) || 3))}
+                            placeholder="Reps"
+                            title="TechReps per Dilution"
+                            className={inputCls}
+                            style={inputStyle}
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updates = buildDilutionSeriesUpdates(plate.wells, selectedWellIds, {
+                              startConcentration: dilStartConc,
+                              dilutionFactor: dilFactor,
+                              techRepsPerStep: dilTechCount,
+                              direction: seriesDir,
+                              gene: batchGene.trim() || undefined,
+                            });
+                            updateWellsIndividual(
+                              plate.id,
+                              updates,
+                              `Auto-filled ${dilFactor}x standard curve dilutions across ${selectedWellIds.length} wells`
+                            );
+                          }}
+                          className="w-full py-1.5 rounded-md text-xs font-medium border"
+                          style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}
+                        >
+                          Fill Standard Dilution ({dilStartConc} ÷ {dilFactor}×)
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="pt-2 border-t space-y-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
                     <label className="block text-[11px]" style={{ color: 'var(--text-muted)' }}>

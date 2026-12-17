@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Calculator, Copy, Download, FileCode2, Grid3X3, Upload } from 'lucide-react';
+import { Bot, Calculator, Copy, Download, FileCode2, Grid3X3, Upload } from 'lucide-react';
 import {
   analyzePoissonAndVarPcr,
   buildMcmcQpcrInputCsv,
@@ -29,7 +29,7 @@ export const DesignBridgeView: React.FC = () => {
   const setMcmcImportedRows = useWorkbenchStore((s) => s.setMcmcImportedRows);
   const showToast = useWorkbenchStore((s) => s.showToast);
 
-  const [subTab, setSubTab] = useState<'planner' | 'mcmc'>('planner');
+  const [subTab, setSubTab] = useState<'planner' | 'mcmc' | 'mcp'>('planner');
 
   // Poisson / varPCR 参数
   const [meanCopies, setMeanCopies] = useState(10);
@@ -162,6 +162,19 @@ export const DesignBridgeView: React.FC = () => {
           >
             <FileCode2 className="w-3.5 h-3.5" />
             <span>MCMC.qpcr Local R Bridge</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('mcp')}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors"
+            style={{
+              backgroundColor: subTab === 'mcp' ? 'var(--accent-soft)' : 'var(--bg-elevated)',
+              borderColor: subTab === 'mcp' ? 'var(--accent)' : 'var(--border-subtle)',
+              color: subTab === 'mcp' ? 'var(--accent)' : 'var(--text-secondary)',
+            }}
+          >
+            <Bot className="w-3.5 h-3.5" />
+            <span>AI Agent MCP</span>
           </button>
         </div>
         <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
@@ -477,7 +490,7 @@ export const DesignBridgeView: React.FC = () => {
               </div>
             </div>
           </>
-        ) : (
+        ) : subTab === 'mcmc' ? (
           /* Tab 2: MCMC.qpcr Local R Bridge */
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div
@@ -712,6 +725,97 @@ export const DesignBridgeView: React.FC = () => {
                 >
                   {mcmcScript}
                 </pre>
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* Tab 3: AI Agent MCP Interface */
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div
+              className="lg:col-span-5 rounded-xl border p-4 space-y-3"
+              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+            >
+              <div className="flex items-center justify-between">
+                <div className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
+                  Model Context Protocol (MCP) Client Setup
+                </div>
+                <span className="text-[11px] px-2 py-0.5 rounded-full font-medium" style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                  stdio JSON-RPC 2.0
+                </span>
+              </div>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                Connect <strong>Antigravity</strong>, <strong>Claude Desktop</strong>, <strong>Cursor</strong>, or <strong>Codex CLI</strong> directly to the local <code>@qpcrtools/mcp</code> server so AI agents can parse raw Cq files, annotate 96/384-well plates, run MIQE 2.0 quantification &amp; statistics, and export publication reports.
+              </p>
+              <pre
+                className="p-3 rounded-lg border text-[11px] font-mono overflow-x-auto leading-relaxed"
+                style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+              >{`{
+  "mcpServers": {
+    "qpcrtools": {
+      "command": "node",
+      "args": ["/path/to/qPCRtools-workbench/packages/qpcr-mcp/dist/server.js"]
+    }
+  }
+}`}</pre>
+              <button
+                type="button"
+                onClick={() => {
+                  const cfg = JSON.stringify(
+                    {
+                      mcpServers: {
+                        qpcrtools: {
+                          command: 'node',
+                          args: ['/path/to/qPCRtools-workbench/packages/qpcr-mcp/dist/server.js'],
+                        },
+                      },
+                    },
+                    null,
+                    2
+                  );
+                  navigator.clipboard?.writeText(cfg);
+                  showToast('Copied MCP server config JSON to clipboard');
+                }}
+                className="w-full py-1.5 px-3 rounded-md text-xs font-medium text-white flex items-center justify-center gap-1.5"
+                style={{ backgroundColor: 'var(--accent)' }}
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Copy mcp_config.json Snippet</span>
+              </button>
+            </div>
+
+            <div
+              className="lg:col-span-7 rounded-xl border overflow-hidden"
+              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+            >
+              <div className="px-3.5 py-2.5 border-b text-xs font-semibold" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                Exposed AI Agent Tools (8) &amp; Resources (3)
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+                      <th className="text-left px-3 py-2 font-semibold">MCP Tool</th>
+                      <th className="text-left px-3 py-2 font-semibold">Capability</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      ['qpcr_parse_plate', 'Parse raw Cq CSV/TSV/matrix, Excel, RDML v1.3, or RDES into a structured .qpcrproj'],
+                      ['qpcr_edit_wells', 'Batch-edit Gene/Group/BioRep/TechRep/Sample/Role/Factor2/Block or auto-fill replicate/dilution series'],
+                      ['qpcr_analyze_kinetics', 'Run LinRegPCR, TD0, Richards 5P/Cy0, hookreg, KOD/SOD, melt deconvolution & Ncopy'],
+                      ['qpcr_standard_curve', 'Fit OLS/WLS standard curves, quadratic nonlinearity F-test, LoD/LoQ & sync efficiencies'],
+                      ['qpcr_ref_stability', 'Evaluate efficiency-aware geNorm, NormFinder, BestKeeper & Comparative ΔCt rankings'],
+                      ['qpcr_quantify_expression', 'Run 7 quantification methods, IRC/array norm, MNAR MI, assumptions, ANCOVA, 2-Way ANOVA & REML LMM'],
+                      ['qpcr_design_planner', 'Compute Poisson LoD95, varPCR diagnostic, two-group power & Sample vs Gene Maximization layout'],
+                      ['qpcr_export_report', 'Export SVG, Apple HIG HTML report, Excel .xlsx, RDML, RDES, R/MCMC.qpcr scripts & layout CSV'],
+                    ].map(([tool, desc]) => (
+                      <tr key={tool} className="border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+                        <td className="px-3 py-2 font-mono font-medium whitespace-nowrap" style={{ color: 'var(--accent)' }}>{tool}</td>
+                        <td className="px-3 py-2" style={{ color: 'var(--text-secondary)' }}>{desc}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>

@@ -181,8 +181,8 @@ export function parseInstrumentText(
     const rawRole = mapping.role ? row[mapping.role] : undefined;
     const role = inferRole(rawRole, concentration, sampleName);
 
-    const gene = (mapping.gene ? row[mapping.gene]?.trim() : '') || 'UnknownGene';
-    const group = (mapping.group ? row[mapping.group]?.trim() : '') || sampleName || 'Group1';
+    const gene = (mapping.gene ? row[mapping.gene]?.trim() : '') || 'Unassigned';
+    const group = (mapping.group ? row[mapping.group]?.trim() : '') || sampleName || 'Unassigned';
     const bioRep = (mapping.bioRep ? row[mapping.bioRep]?.trim() : '') || '1';
     const techRep = (mapping.techRep ? row[mapping.techRep]?.trim() : '') || '1';
     const factor2 = mapping.factor2 ? row[mapping.factor2]?.trim() || undefined : undefined;
@@ -210,6 +210,10 @@ export function parseInstrumentText(
 
   if (wells.length === 0) {
     warnings.push('No valid rows detected in the uploaded file.');
+  } else if (!mapping.gene && !mapping.group) {
+    warnings.push(
+      'Raw Cq-only table detected (no Gene/Group columns): annotate wells interactively in Plate View or Well Inspector.'
+    );
   }
 
   return {

@@ -1,0 +1,18 @@
+{
+  "name": "@qpcrtools/mcp",
+  "version": "2.4.0",
+  "description": "Model Context Protocol (MCP) stdio server exposing qPCRtools Workbench MIQE 2.0 analysis engine to AI agents",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "qpcrtools-mcp": "./dist/server.js"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "esbuild src/server.ts --bundle --platform=node --format=esm --target=node22 --external:exceljs --external:xlsx --outfile=dist/server.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@qpcrtools/core": "*"
+  }
+}

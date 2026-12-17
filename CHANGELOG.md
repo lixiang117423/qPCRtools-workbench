@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.4.0] — 2026-12-17
+
+### Added
+- **Interactive Per-Well Metadata Editor & Raw Cq-Only Workflow**: Import raw instrument Cq files or bare `Well,Cq` / 96- or 384-well matrices without a metadata table; edit `Gene`, `Group`, `BioRep`, `TechRep`, `Sample Name`, `Role`, `Concentration`, `Factor2`, `Block ID`, and `Cq` via single-well sync, multi-well batch patch, **Auto-Fill BioRep × TechRep Series**, **Auto-Fill Standard Dilution Series**, or **Inline Table Editing** in `PlateView`, plus one-click Layout CSV export.
+- **AI Agents MCP Server (`@qpcrtools/mcp`)**: Zero-dependency Model Context Protocol (MCP) stdio JSON-RPC 2.0 server (`packages/qpcr-mcp/`) exposing 8 full-pipeline tools and 3 read-only resources, plus an **AI Agent MCP** setup sub-tab in `DesignBridgeView` with ready-to-copy `mcp_config.json`.
+
+### Fixed
+- Added `"tauri": "tauri"` script to `apps/desktop/package.json` for `tauri-apps/tauri-action@v0` cross-platform GitHub Actions builds (Windows x64 `.exe`/`.msi` and macOS `arm64`/`x64` `.dmg`).
+
 ## [2.3.0] — 2026-12-17
 
 ### Added

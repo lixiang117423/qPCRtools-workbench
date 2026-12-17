@@ -18,7 +18,10 @@ Pre-built native desktop installers are compiled automatically via GitHub Action
 
 ---
 
-## Key Capabilities (v2.3.0)
+## Key Capabilities (v2.4.0)
+
+- **Raw Cq-Only Import & Interactive Well Metadata Editor**: Import bare `Well,Cq` files, 96/384-well Cq matrices, or raw instrument exports without a metadata sheet, then edit `Gene`, `Group`, `BioRep`, `TechRep`, `Sample Name`, `Role`, `Concentration`, `Factor2`, `Block ID`, and `Cq` directly on the plate canvas, in the Well Inspector (with one-click **Auto-Fill BioRep × TechRep** and **Standard Dilution Series**), or inline in the Well Records table, plus full Layout CSV export.
+- **AI Agents MCP Interface (`@qpcrtools/mcp`)**: Zero-dependency, standards-compliant **Model Context Protocol (MCP)** stdio JSON-RPC 2.0 server exposing 8 full-pipeline tools (`qpcr_parse_plate`, `qpcr_edit_wells`, `qpcr_analyze_kinetics`, `qpcr_standard_curve`, `qpcr_ref_stability`, `qpcr_quantify_expression`, `qpcr_design_planner`, `qpcr_export_report`) and 3 resources for **Antigravity**, **Claude Desktop**, **Cursor**, and **Codex CLI**. See [packages/qpcr-mcp/README.md](packages/qpcr-mcp/README.md).
 
 - **Multi-Instrument & Open-Standard Import**: Bio-Rad CFX, ABI QuantStudio, Roche LightCycler, Qiagen Rotor-Gene, 96/384-well plate matrices, **RDML v1.3** (`.rdml` ZIP / `.xml`), and **RDES** (`.tsv`) raw fluorescence & melt curves.
 - **Raw Fluorescence Kinetics & Melt QC**: 5-point Savitzky-Golay derivatives (`FDM`/`SDM`/`TD0`), Richards 5P sigmoid fitting (`Cy0`), LinRegPCR baseline + 4-point Window-of-Linearity target efficiency, hook-effect detection (`hookreg`), KOD/SOD kinetic outlier diagnostics, and melt-curve derivative (`-dF/dT`) deconvolution.
@@ -43,6 +46,8 @@ Pre-built native desktop installers are compiled automatically via GitHub Action
 npm ci
 npm run typecheck
 npm run test:core
+npm run build:mcp
+npm run test:mcp
 npm run dev:web
 npm run build:web
 npm run build:desktop

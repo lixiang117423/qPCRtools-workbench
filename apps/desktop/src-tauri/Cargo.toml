@@ -1,6 +1,6 @@
 [package]
 name = "qpcrtools-desktop"
-version = "2.3.0"
+version = "2.4.0"
 description = "qPCRtools Workbench — Local-first RT-qPCR Analysis IDE"
 authors = ["Xiang Li", "Huichuan Huang"]
 license = "MIT"

@@ -16,6 +16,9 @@ export const ImportWizardModal: React.FC = () => {
   const open = useWorkbenchStore((s) => s.importModalOpen);
   const setOpen = useWorkbenchStore((s) => s.setImportModalOpen);
   const addPlate = useWorkbenchStore((s) => s.addPlate);
+  const setActiveView = useWorkbenchStore((s) => s.setActiveView);
+  const setInspectorTab = useWorkbenchStore((s) => s.setInspectorTab);
+  const showToast = useWorkbenchStore((s) => s.showToast);
 
   const [rawText, setRawText] = useState('');
   const [plateName, setPlateName] = useState('Imported_Plate');
@@ -98,6 +101,12 @@ export const ImportWizardModal: React.FC = () => {
       importedAt: new Date().toISOString(),
       wells: preview.wells,
     });
+    const needsAnnotation = preview.wells.some((w) => w.gene === 'Unassigned' || w.group === 'Unassigned');
+    setActiveView('plate');
+    if (needsAnnotation) {
+      setInspectorTab('well');
+      showToast('Imported raw Cq plate — select wells or enable Inline Edit to assign Gene/Group/BioRep/TechRep.');
+    }
     setOpen(false);
     setPreview(null);
     setRawText('');
@@ -187,6 +196,27 @@ export const ImportWizardModal: React.FC = () => {
                     {sample.label}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlateName('Raw_Cq_Only_96Well');
+                    parseText(
+                      [
+                        'Position,Cq',
+                        'A01,18.21', 'A02,18.28', 'A03,18.19', 'A04,18.24', 'A05,18.30', 'A06,18.22',
+                        'B01,24.15', 'B02,24.22', 'B03,24.10', 'B04,21.08', 'B05,21.14', 'B06,21.02',
+                      ].join('\n')
+                    );
+                  }}
+                  className="px-2 py-0.5 rounded border text-xs hover:opacity-90"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--accent)',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  Raw Cq-Only (Well,Cq)
+                </button>
               </div>
             </div>
             <textarea
@@ -207,9 +237,18 @@ export const ImportWizardModal: React.FC = () => {
                 </span>
               </div>
 
+              {preview.warnings.length > 0 && (
+                <div
+                  className="rounded-md border px-2.5 py-1.5 text-xs"
+                  style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--warning)', color: 'var(--text-secondary)' }}
+                >
+                  {preview.warnings.join(' ')}
+                </div>
+              )}
+
               {preview.headers.length > 0 && preview.instrument !== 'plate_matrix' && (
-                <div className="grid grid-cols-3 gap-2">
-                  {(['well', 'gene', 'group', 'bioRep', 'cq', 'concentration'] as const).map((field) => (
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  {(['well', 'cq', 'gene', 'group', 'bioRep', 'techRep', 'sampleName', 'concentration', 'factor2', 'blockId'] as const).map((field) => (
                     <div key={field}>
                       <label className="block text-xs uppercase mb-0.5" style={{ color: 'var(--text-muted)' }}>
                         {field}

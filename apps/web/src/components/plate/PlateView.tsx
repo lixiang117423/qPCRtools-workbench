@@ -1,7 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Ban, CheckCircle2, Search } from 'lucide-react';
-import { plateDimensions, SCIENTIFIC_PALETTES, uniqueOrdered, type WellRecord } from '@qpcrtools/core';
+import { Ban, CheckCircle2, Download, Pencil, Search } from 'lucide-react';
+import {
+  exportPlateLayoutCsv,
+  plateDimensions,
+  SCIENTIFIC_PALETTES,
+  uniqueOrdered,
+  type WellRecord,
+  type WellRole,
+} from '@qpcrtools/core';
 import { useWorkbenchStore, type PlateColorMode } from '../../store/workbenchStore';
+import { saveTextFile } from '../../lib/platform';
 import { t } from '../../i18n';
 
 const ROW_LETTERS = 'ABCDEFGHIJKLMNOP';
@@ -21,10 +29,13 @@ export const PlateView: React.FC = () => {
   const setInspectorTab = useWorkbenchStore((s) => s.setInspectorTab);
   const setPlateFormat = useWorkbenchStore((s) => s.setPlateFormat);
   const updateWellsBatch = useWorkbenchStore((s) => s.updateWellsBatch);
+  const updateWellsIndividual = useWorkbenchStore((s) => s.updateWellsIndividual);
+  const showToast = useWorkbenchStore((s) => s.showToast);
 
   const [filterText, setFilterText] = useState('');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [splitMode, setSplitMode] = useState<SplitMode>('split');
+  const [inlineEdit, setInlineEdit] = useState(false);
   const [zoom, setZoom] = useState<ZoomMode>(plate?.format === 384 ? 'compact' : 'standard');
   const [hoveredWell, setHoveredWell] = useState<WellRecord | null>(null);
 
@@ -418,7 +429,7 @@ export const PlateView: React.FC = () => {
                             </span>
                             {showGeneInsideWell && (
                               <span className="text-[9.5px] truncate max-w-[92%] leading-tight mt-0.5 opacity-90 text-slate-900">
-                                {w.gene}
+                                {plateColorMode === 'group' ? w.group : w.gene}
                               </span>
                             )}
                           </>
@@ -478,20 +489,51 @@ export const PlateView: React.FC = () => {
                 ))}
               </div>
             </div>
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2" style={{ color: 'var(--text-muted)' }} />
-              <input
-                type="text"
-                value={filterText}
-                onChange={(e) => setFilterText(e.target.value)}
-                placeholder="Filter well, gene, group..."
-                className="pl-8 pr-2.5 py-1.5 text-[13px] rounded-md border outline-none w-56"
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setInlineEdit((v) => !v)}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-md border text-xs font-medium transition-colors"
                 style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
+                  backgroundColor: inlineEdit ? 'var(--accent)' : 'var(--bg-elevated)',
+                  borderColor: inlineEdit ? 'var(--accent)' : 'var(--border-subtle)',
+                  color: inlineEdit ? '#FFFFFF' : 'var(--text-primary)',
                 }}
-              />
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>{inlineEdit ? 'Editing Table (ON)' : 'Inline Edit'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const csv = exportPlateLayoutCsv(plate);
+                  const safe = plate.name.replace(/[^\w.-]+/g, '_').slice(0, 36) || 'plate';
+                  saveTextFile(`${safe}_layout.csv`, csv, 'text/csv;charset=utf-8').then((ok) => {
+                    if (ok) showToast(`Saved ${safe}_layout.csv`);
+                  });
+                }}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-md border text-xs font-medium"
+                style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                title="Export full well metadata & Cq layout CSV"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Layout CSV</span>
+              </button>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2" style={{ color: 'var(--text-muted)' }} />
+                <input
+                  type="text"
+                  value={filterText}
+                  onChange={(e) => setFilterText(e.target.value)}
+                  placeholder="Filter well, gene, group..."
+                  className="pl-8 pr-2.5 py-1.5 text-[13px] rounded-md border outline-none w-52"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--text-primary)',
+                  }}
+                />
+              </div>
             </div>
           </div>
           <div className="flex-1 overflow-auto">
@@ -503,7 +545,10 @@ export const PlateView: React.FC = () => {
                   <th className="text-left px-3 py-2 font-semibold">Group</th>
                   <th className="text-left px-3 py-2 font-semibold">BioRep</th>
                   <th className="text-left px-3 py-2 font-semibold">TechRep</th>
+                  {inlineEdit && <th className="text-left px-3 py-2 font-semibold">Sample</th>}
                   <th className="text-left px-3 py-2 font-semibold">Role</th>
+                  {inlineEdit && <th className="text-left px-3 py-2 font-semibold">Factor2</th>}
+                  {inlineEdit && <th className="text-left px-3 py-2 font-semibold">Block</th>}
                   <th className="text-right px-3 py-2 font-semibold">Cq</th>
                   <th className="text-left px-3 py-2 font-semibold">Status</th>
                 </tr>
@@ -511,6 +556,12 @@ export const PlateView: React.FC = () => {
               <tbody>
                 {filteredWells.map((w) => {
                   const isSel = selectedSet.has(w.well);
+                  const cellInputCls = 'w-full min-w-[64px] px-1.5 py-0.5 rounded border text-xs outline-none';
+                  const cellInputStyle = {
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--text-primary)',
+                  };
                   return (
                     <tr
                       key={w.well}
@@ -523,12 +574,124 @@ export const PlateView: React.FC = () => {
                       }}
                     >
                       <td className="px-3 py-1.5 tabular-nums font-medium">{w.well}</td>
-                      <td className="px-3 py-1.5 italic">{w.gene}</td>
-                      <td className="px-3 py-1.5">{w.group}</td>
-                      <td className="px-3 py-1.5 tabular-nums">{w.bioRep}</td>
-                      <td className="px-3 py-1.5 tabular-nums">{w.techRep}</td>
-                      <td className="px-3 py-1.5">{w.role}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{w.cq !== null ? w.cq.toFixed(3) : 'Undet.'}</td>
+                      {inlineEdit ? (
+                        <>
+                          <td className="px-2 py-1" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="text"
+                              value={w.gene}
+                              onChange={(e) => updateWellsIndividual(plate.id, { [w.well]: { gene: e.target.value } })}
+                              className={cellInputCls}
+                              style={cellInputStyle}
+                            />
+                          </td>
+                          <td className="px-2 py-1" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="text"
+                              value={w.group}
+                              onChange={(e) => updateWellsIndividual(plate.id, { [w.well]: { group: e.target.value } })}
+                              className={cellInputCls}
+                              style={cellInputStyle}
+                            />
+                          </td>
+                          <td className="px-2 py-1" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="text"
+                              value={w.bioRep}
+                              onChange={(e) => updateWellsIndividual(plate.id, { [w.well]: { bioRep: e.target.value } })}
+                              className="w-16 px-1.5 py-0.5 rounded border text-xs tabular-nums outline-none"
+                              style={cellInputStyle}
+                            />
+                          </td>
+                          <td className="px-2 py-1" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="text"
+                              value={w.techRep}
+                              onChange={(e) => updateWellsIndividual(plate.id, { [w.well]: { techRep: e.target.value } })}
+                              className="w-14 px-1.5 py-0.5 rounded border text-xs tabular-nums outline-none"
+                              style={cellInputStyle}
+                            />
+                          </td>
+                          <td className="px-2 py-1" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="text"
+                              value={w.sampleName ?? ''}
+                              onChange={(e) =>
+                                updateWellsIndividual(plate.id, { [w.well]: { sampleName: e.target.value || undefined } })
+                              }
+                              className={cellInputCls}
+                              style={cellInputStyle}
+                            />
+                          </td>
+                          <td className="px-2 py-1" onClick={(e) => e.stopPropagation()}>
+                            <select
+                              value={w.role}
+                              onChange={(e) => updateWellsIndividual(plate.id, { [w.well]: { role: e.target.value as WellRole } })}
+                              className="px-1.5 py-0.5 rounded border text-xs outline-none"
+                              style={cellInputStyle}
+                            >
+                              <option value="unknown">unknown</option>
+                              <option value="standard">standard</option>
+                              <option value="ntc">ntc</option>
+                              <option value="no_rt">no_rt</option>
+                              <option value="positive_ctrl">positive_ctrl</option>
+                              <option value="irc">irc</option>
+                              <option value="empty">empty</option>
+                            </select>
+                          </td>
+                          <td className="px-2 py-1" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="text"
+                              value={w.factor2 ?? ''}
+                              onChange={(e) =>
+                                updateWellsIndividual(plate.id, { [w.well]: { factor2: e.target.value || undefined } })
+                              }
+                              className="w-20 px-1.5 py-0.5 rounded border text-xs outline-none"
+                              style={cellInputStyle}
+                            />
+                          </td>
+                          <td className="px-2 py-1" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="text"
+                              value={w.blockId ?? ''}
+                              onChange={(e) =>
+                                updateWellsIndividual(plate.id, { [w.well]: { blockId: e.target.value || undefined } })
+                              }
+                              className="w-20 px-1.5 py-0.5 rounded border text-xs outline-none"
+                              style={cellInputStyle}
+                            />
+                          </td>
+                          <td className="px-2 py-1 text-right" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="number"
+                              step="0.01"
+                              value={w.cq ?? ''}
+                              placeholder="ND"
+                              onChange={(e) => {
+                                const v = e.target.value.trim();
+                                const num = v === '' ? null : Number(v);
+                                updateWellsIndividual(plate.id, {
+                                  [w.well]: {
+                                    cq: num !== null && Number.isFinite(num) ? num : null,
+                                    rawCqText: v || 'Undetermined',
+                                  },
+                                });
+                              }}
+                              className="w-20 px-1.5 py-0.5 rounded border text-xs text-right tabular-nums outline-none"
+                              style={cellInputStyle}
+                            />
+                          </td>
+                        </>
+                      ) : (
+                        <>
+                          <td className="px-3 py-1.5 italic">{w.gene}</td>
+                          <td className="px-3 py-1.5">{w.group}</td>
+                          <td className="px-3 py-1.5 tabular-nums">{w.bioRep}</td>
+                          <td className="px-3 py-1.5 tabular-nums">{w.techRep}</td>
+                          <td className="px-3 py-1.5">{w.role}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{w.cq !== null ? w.cq.toFixed(3) : 'Undet.'}</td>
+                        </>
+                      )}
                       <td className="px-3 py-1.5">
                         {w.excluded ? (
                           <span className="text-xs px-1.5 py-0.5 rounded" style={{ backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}>

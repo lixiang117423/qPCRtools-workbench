@@ -108,7 +108,7 @@ export const TitleBar: React.FC = () => {
             className="text-xs font-medium px-1.5 py-0.5 rounded tabular-nums"
             style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
           >
-            2.3
+            2.4
           </span>
         </div>
 

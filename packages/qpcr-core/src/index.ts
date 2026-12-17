@@ -11,6 +11,7 @@ export * from './parsers/csv.js';
 export * from './parsers/excel.js';
 export * from './parsers/instruments.js';
 export * from './parsers/rdml.js';
+export * from './parsers/well-editor.js';
 export * from './algorithms/standard-curve.js';
 export * from './algorithms/ref-stability.js';
 export * from './algorithms/normalization.js';

@@ -10,6 +10,7 @@ apps/desktop/src-tauri/target/
 # Validation transient outputs
 code/validation/results/
 validation/results/
+.test-artifacts/
 
 # OS & Editor
 .DS_Store

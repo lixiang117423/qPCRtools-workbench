@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import {
   analyzePlateKinetics,
+  applyPerWellUpdates,
   calculateExpression,
   calculateStandardCurves,
   createDemoWorkbenchProject,
@@ -155,6 +156,7 @@ interface WorkbenchState {
   updateStandardCurveConfig: (patch: Partial<StandardCurveConfig>) => void;
   updateChartStyle: (patch: Partial<ChartStyleConfig>) => void;
   updateWellsBatch: (plateId: string, wellIds: string[], patch: Partial<WellRecord>) => void;
+  updateWellsIndividual: (plateId: string, updates: Record<string, Partial<WellRecord>>, toast?: string) => void;
   syncStandardCurvesToLibrary: () => void;
   saveAnalysisSnapshot: (label?: string) => void;
   restoreSnapshot: (snapshotId: string) => void;
@@ -407,6 +409,18 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
         };
       });
       commitProject({ ...proj, plates: nextPlates });
+    },
+
+    updateWellsIndividual: (plateId, updates, toast) => {
+      const proj = get().project;
+      const nextPlates = proj.plates.map((p) => {
+        if (p.id !== plateId) return p;
+        return {
+          ...p,
+          wells: applyPerWellUpdates(p.wells, updates, true),
+        };
+      });
+      commitProject({ ...proj, plates: nextPlates }, toast);
     },
 
     syncStandardCurvesToLibrary: () => {
