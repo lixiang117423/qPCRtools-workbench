@@ -21,6 +21,8 @@ export const App: React.FC = () => {
   const leftOpen = useWorkbenchStore((s) => s.leftSidebarOpen);
   const rightOpen = useWorkbenchStore((s) => s.rightInspectorOpen);
   const aiCopilotOpen = useWorkbenchStore((s) => s.aiCopilotOpen);
+  const aiPanelWidth = useWorkbenchStore((s) => s.aiPanelWidth);
+  const aiPanelFloating = useWorkbenchStore((s) => s.aiPanelFloating);
   const toastMessage = useWorkbenchStore((s) => s.toastMessage);
   const showToast = useWorkbenchStore((s) => s.showToast);
   const setCommandPaletteOpen = useWorkbenchStore((s) => s.setCommandPaletteOpen);
@@ -88,7 +90,7 @@ export const App: React.FC = () => {
           className="fixed bottom-11 z-50 px-3 py-2 rounded-lg text-xs font-medium text-white shadow-lg pointer-events-none"
           style={{
             backgroundColor: 'var(--accent)',
-            right: aiCopilotOpen ? '396px' : '16px',
+            right: aiCopilotOpen && !aiPanelFloating ? `${aiPanelWidth + 16}px` : '16px',
           }}
         >
           {toastMessage}

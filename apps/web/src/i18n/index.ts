@@ -65,6 +65,10 @@ const DICT: Record<Locale, Record<string, string>> = {
     aiLimitationsTitle: '方法学边界与质控提示',
     aiEmptyHint:
       '点击上方「解读当前模块」即可严格基于内存真实统计结果生成可溯源解读，绝不编造数值或上传原始荧光曲线。',
+    aiResizeHandleTitle: '拖动调节宽度（双击恢复默认）',
+    aiFloatBtn: '浮动窗口（自由调节宽高与位置）',
+    aiDockBtn: '停靠至右侧栏',
+    aiDragMoveTitle: '拖动标题栏移动窗口',
     closeBtn: '关闭',
     settingsModalTitle: 'AI 供应商与全局设置',
     settingsModalDesc:
@@ -164,6 +168,10 @@ const DICT: Record<Locale, Record<string, string>> = {
     aiLimitationsTitle: 'Methodological Boundaries & QC Notes',
     aiEmptyHint:
       'Click "Refresh Module Brief" above to generate a source-anchored interpretation strictly from computed statistics—never inventing values or uploading raw fluorescence traces.',
+    aiResizeHandleTitle: 'Drag to resize width (double-click to reset)',
+    aiFloatBtn: 'Pop out to floating resizable window',
+    aiDockBtn: 'Dock to right panel',
+    aiDragMoveTitle: 'Drag title bar to move window',
     closeBtn: 'Close',
     settingsModalTitle: 'AI Providers & Global Settings',
     settingsModalDesc:

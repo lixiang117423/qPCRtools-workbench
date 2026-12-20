@@ -191,7 +191,7 @@ describe('@qpcrtools/core parsers, quantification, QC & exports', () => {
       diagnostics: diags,
     });
     expect(html).toContain('<!DOCTYPE html>');
-    expect(html).toContain('qPCRtools Workbench v2.5.0');
+    expect(html).toContain('qPCRtools Workbench v2.5.1');
 
     expect(buildAnalysisRecordText({
       project: proj,

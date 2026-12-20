@@ -91,7 +91,7 @@ async function readResource(uri: string): Promise<{ mimeType: string; text: stri
 
 startMcpStdioServer({
   name: 'qpcrtools-mcp',
-  version: '2.5.0',
+  version: '2.5.1',
   tools: MCP_TOOLS,
   resources: RESOURCES,
   callTool: executeMcpTool,

@@ -35,6 +35,26 @@ import {
   runGroundedAiChat,
 } from '../lib/aiBridge';
 
+const AI_PANEL_LAYOUT_STORAGE_KEY = 'qpcrtools.ai.panel_layout.v1';
+
+function readInitialAiPanelLayout(): { width: number; floating: boolean } {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(AI_PANEL_LAYOUT_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { dockedWidth?: unknown; floating?: unknown };
+        const w = typeof parsed.dockedWidth === 'number' && Number.isFinite(parsed.dockedWidth)
+          ? Math.max(320, Math.min(960, Math.round(parsed.dockedWidth)))
+          : 400;
+        return { width: w, floating: Boolean(parsed.floating) };
+      }
+    }
+  } catch {
+    // 忽略隐私模式存储读取异常
+  }
+  return { width: 400, floating: false };
+}
+
 export interface AiChatTurnItem {
   id: string;
   role: 'user' | 'assistant';
@@ -143,6 +163,8 @@ interface WorkbenchState {
   exportModalOpen: boolean;
   commandPaletteOpen: boolean;
   aiCopilotOpen: boolean;
+  aiPanelWidth: number;
+  aiPanelFloating: boolean;
   aiSettingsModalOpen: boolean;
   aiSettings: AiSettingsPublicView | null;
   aiChatTurns: AiChatTurnItem[];
@@ -168,6 +190,8 @@ interface WorkbenchState {
   setExportModalOpen: (open: boolean) => void;
   setCommandPaletteOpen: (open: boolean) => void;
   setAiCopilotOpen: (open: boolean) => void;
+  setAiPanelWidth: (width: number) => void;
+  setAiPanelFloating: (floating: boolean) => void;
   setAiSettingsModalOpen: (open: boolean) => void;
   hydrateAiSettings: () => Promise<void>;
   setAiSettings: (settings: AiSettingsPublicView) => void;
@@ -203,6 +227,7 @@ interface WorkbenchState {
 }
 
 const initialProject = createDemoWorkbenchProject('rice_stress');
+const initialAiLayout = readInitialAiPanelLayout();
 
 export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
   const commitProject = (nextProject: QpcrProject, toast?: string) => {
@@ -240,6 +265,8 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
     exportModalOpen: false,
     commandPaletteOpen: false,
     aiCopilotOpen: false,
+    aiPanelWidth: initialAiLayout.width,
+    aiPanelFloating: initialAiLayout.floating,
     aiSettingsModalOpen: false,
     aiSettings: null,
     aiChatTurns: [],
@@ -262,12 +289,21 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
     setRightInspectorOpen: (rightInspectorOpen) =>
       set((s) => ({
         rightInspectorOpen,
-        aiCopilotOpen: rightInspectorOpen ? false : s.aiCopilotOpen,
+        aiCopilotOpen: rightInspectorOpen && !s.aiPanelFloating ? false : s.aiCopilotOpen,
       })),
     setAiCopilotOpen: (aiCopilotOpen) =>
       set((s) => ({
         aiCopilotOpen,
-        rightInspectorOpen: aiCopilotOpen ? false : s.rightInspectorOpen,
+        rightInspectorOpen: aiCopilotOpen && !s.aiPanelFloating ? false : s.rightInspectorOpen,
+      })),
+    setAiPanelWidth: (width) =>
+      set({
+        aiPanelWidth: Math.max(320, Math.min(960, Math.round(width))),
+      }),
+    setAiPanelFloating: (aiPanelFloating) =>
+      set((s) => ({
+        aiPanelFloating,
+        rightInspectorOpen: !aiPanelFloating && s.aiCopilotOpen ? false : s.rightInspectorOpen,
       })),
     setAiSettingsModalOpen: (aiSettingsModalOpen) => set({ aiSettingsModalOpen }),
     hydrateAiSettings: async () => {

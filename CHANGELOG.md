@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.5.1] — 2026-12-21 07:25
+
+### Added
+- **Freely Resizable & Detachable Floating AI Q&A Window (`AiCopilotPanel.tsx`, `workbenchStore.ts`, `App.tsx`, `i18n/index.ts`)**:
+  - Added a docked left-edge drag resize handle (`320px` – `72%` viewport / `960px` max) with double-click reset to `400px`, persistent width in `localStorage` (excluded from `.qpcrproj`), and dynamic toast offset so notifications never cover the send button.
+  - Added one-click Floating Window mode (`PictureInPicture2` / `PanelRight` toggle) with draggable title bar and 8-direction edge/corner resizing (width + height + viewport clamping).
+  - **Verified**: `npm run typecheck` (0 errors), `npm test` (7/7 files, 38/38 tests PASS), live browser drag-resize QA at `1440×900` (0 console errors), and local macOS Apple Silicon release bundle (`qPCRtools.app` 4.59 MiB installed to `/Applications/qPCRtools.app`, binary MD5 `50475a161e2332110fe27f9e8bbc464c`, SHA-256 `73d838a4830c616fa349c711ebaf4f7aaa00b39b7b03f6a886612c6cdebe7423`; `qPCRtools_2.5.1_aarch64.dmg` 2.67 MiB, MD5 `72cdc7ad55e9e20c26ffdd9c874efe5e`, SHA-256 `10fbd1981f301f2d2d13674fee7a923833ef8ca48d063dd46d87ade413cb960c`).
+
 ## [2.5.0] — 2026-12-21 07:14
 
 ### Added

@@ -1,8 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  GripVertical,
   MessageSquare,
+  PanelRight,
+  PictureInPicture2,
   RefreshCw,
   Send,
   Settings,
@@ -13,6 +16,99 @@ import {
 import { buildSuggestedQuestions } from '@qpcrtools/core';
 import { useWorkbenchStore } from '../../store/workbenchStore';
 import { t, type Locale } from '../../i18n';
+
+const LAYOUT_STORAGE_KEY = 'qpcrtools.ai.panel_layout.v1';
+const DEFAULT_DOCKED_WIDTH = 400;
+const MIN_PANEL_WIDTH = 320;
+const MIN_FLOAT_HEIGHT = 340;
+const DEFAULT_FLOAT_WIDTH = 460;
+const DEFAULT_FLOAT_HEIGHT = 620;
+
+interface FloatingRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+type ResizeDirection = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
+
+function getMaxDockedWidth(): number {
+  if (typeof window === 'undefined') return 960;
+  return Math.max(420, Math.min(960, Math.floor(window.innerWidth * 0.72)));
+}
+
+function clampFloatingRect(rect: FloatingRect): FloatingRect {
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
+  const maxW = Math.max(MIN_PANEL_WIDTH, vw - 32);
+  const maxH = Math.max(MIN_FLOAT_HEIGHT, vh - 64);
+  const width = Math.max(MIN_PANEL_WIDTH, Math.min(maxW, Math.round(rect.width)));
+  const height = Math.max(MIN_FLOAT_HEIGHT, Math.min(maxH, Math.round(rect.height)));
+  const x = Math.max(12, Math.min(vw - width - 12, Math.round(rect.x)));
+  const y = Math.max(52, Math.min(vh - Math.min(height, 120) - 12, Math.round(rect.y)));
+  return { x, y, width, height };
+}
+
+function loadSavedLayout(): { dockedWidth: number; floating: boolean; rect: FloatingRect } {
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
+  const fallbackRect = clampFloatingRect({
+    x: vw - DEFAULT_FLOAT_WIDTH - 24,
+    y: Math.max(60, vh - DEFAULT_FLOAT_HEIGHT - 48),
+    width: DEFAULT_FLOAT_WIDTH,
+    height: DEFAULT_FLOAT_HEIGHT,
+  });
+  try {
+    const raw = window.localStorage.getItem(LAYOUT_STORAGE_KEY);
+    if (!raw) return { dockedWidth: DEFAULT_DOCKED_WIDTH, floating: false, rect: fallbackRect };
+    const parsed = JSON.parse(raw) as Partial<{
+      dockedWidth: number;
+      floating: boolean;
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }>;
+    const dockedWidth =
+      typeof parsed.dockedWidth === 'number' && Number.isFinite(parsed.dockedWidth)
+        ? Math.max(MIN_PANEL_WIDTH, Math.min(getMaxDockedWidth(), Math.round(parsed.dockedWidth)))
+        : DEFAULT_DOCKED_WIDTH;
+    const rect =
+      typeof parsed.x === 'number' &&
+      typeof parsed.y === 'number' &&
+      typeof parsed.width === 'number' &&
+      typeof parsed.height === 'number'
+        ? clampFloatingRect({
+            x: parsed.x,
+            y: parsed.y,
+            width: parsed.width,
+            height: parsed.height,
+          })
+        : fallbackRect;
+    return { dockedWidth, floating: Boolean(parsed.floating), rect };
+  } catch {
+    return { dockedWidth: DEFAULT_DOCKED_WIDTH, floating: false, rect: fallbackRect };
+  }
+}
+
+function saveLayout(dockedWidth: number, floating: boolean, rect: FloatingRect): void {
+  try {
+    window.localStorage.setItem(
+      LAYOUT_STORAGE_KEY,
+      JSON.stringify({
+        dockedWidth: Math.round(dockedWidth),
+        floating,
+        x: Math.round(rect.x),
+        y: Math.round(rect.y),
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+      })
+    );
+  } catch {
+    // 忽略隐私模式或配额异常
+  }
+}
 
 function renderRichInline(text: string): ReactNode[] {
   const tokenRe = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
@@ -278,7 +374,11 @@ export const AiCopilotPanel: React.FC = () => {
   const briefResult = useWorkbenchStore((s) => s.aiBriefResult);
   const briefLoading = useWorkbenchStore((s) => s.aiBriefLoading);
 
+  const aiPanelWidth = useWorkbenchStore((s) => s.aiPanelWidth);
+  const aiPanelFloating = useWorkbenchStore((s) => s.aiPanelFloating);
   const setAiCopilotOpen = useWorkbenchStore((s) => s.setAiCopilotOpen);
+  const setAiPanelWidth = useWorkbenchStore((s) => s.setAiPanelWidth);
+  const setAiPanelFloating = useWorkbenchStore((s) => s.setAiPanelFloating);
   const setAiSettingsModalOpen = useWorkbenchStore((s) => s.setAiSettingsModalOpen);
   const askAiQuestion = useWorkbenchStore((s) => s.askAiQuestion);
   const clearAiChat = useWorkbenchStore((s) => s.clearAiChat);
@@ -286,7 +386,184 @@ export const AiCopilotPanel: React.FC = () => {
 
   const [tab, setTab] = useState<'chat' | 'brief'>('chat');
   const [input, setInput] = useState('');
+  const [floatRect, setFloatRect] = useState<FloatingRect>(() => loadSavedLayout().rect);
+  const [isDragging, setIsDragging] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
+  const floatRectRef = useRef<FloatingRect>(floatRect);
+  const dockedWidthRef = useRef<number>(aiPanelWidth);
+
+  useEffect(() => {
+    floatRectRef.current = floatRect;
+  }, [floatRect]);
+
+  useEffect(() => {
+    dockedWidthRef.current = aiPanelWidth;
+  }, [aiPanelWidth]);
+
+  // 视口缩放时自动收敛停靠宽度与浮动坐标，防止面板越界
+  useEffect(() => {
+    const onResize = () => {
+      const maxW = getMaxDockedWidth();
+      if (dockedWidthRef.current > maxW) {
+        setAiPanelWidth(maxW);
+      }
+      setFloatRect((prev) => clampFloatingRect(prev));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [setAiPanelWidth]);
+
+  // 组件卸载时兜底恢复全局鼠标样式
+  useEffect(() => {
+    return () => {
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+  }, []);
+
+  const startDockedWidthDrag = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      const startX = e.clientX;
+      const startW = dockedWidthRef.current;
+      const maxW = getMaxDockedWidth();
+      setIsDragging(true);
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+
+      const onMove = (ev: PointerEvent) => {
+        const nextW = Math.max(MIN_PANEL_WIDTH, Math.min(maxW, startW + (startX - ev.clientX)));
+        dockedWidthRef.current = nextW;
+        setAiPanelWidth(nextW);
+      };
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        setIsDragging(false);
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        saveLayout(dockedWidthRef.current, false, floatRectRef.current);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    },
+    [setAiPanelWidth]
+  );
+
+  const resetDockedWidth = useCallback(() => {
+    dockedWidthRef.current = DEFAULT_DOCKED_WIDTH;
+    setAiPanelWidth(DEFAULT_DOCKED_WIDTH);
+    saveLayout(DEFAULT_DOCKED_WIDTH, false, floatRectRef.current);
+  }, [setAiPanelWidth]);
+
+  const startFloatingMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('button, input, select, textarea, a')) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startRect = floatRectRef.current;
+    setIsDragging(true);
+    document.body.style.cursor = 'grabbing';
+    document.body.style.userSelect = 'none';
+
+    const onMove = (ev: PointerEvent) => {
+      const next = clampFloatingRect({
+        ...startRect,
+        x: startRect.x + (ev.clientX - startX),
+        y: startRect.y + (ev.clientY - startY),
+      });
+      floatRectRef.current = next;
+      setFloatRect(next);
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setIsDragging(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      saveLayout(dockedWidthRef.current, true, floatRectRef.current);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }, []);
+
+  const startFloatingResize = useCallback((dir: ResizeDirection, e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startRect = floatRectRef.current;
+    const cursorMap: Record<ResizeDirection, string> = {
+      n: 'ns-resize',
+      s: 'ns-resize',
+      e: 'ew-resize',
+      w: 'ew-resize',
+      ne: 'nesw-resize',
+      sw: 'nesw-resize',
+      nw: 'nwse-resize',
+      se: 'nwse-resize',
+    };
+    setIsDragging(true);
+    document.body.style.cursor = cursorMap[dir];
+    document.body.style.userSelect = 'none';
+
+    const onMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      let { x, y, width, height } = startRect;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const maxW = Math.max(MIN_PANEL_WIDTH, vw - 32);
+      const maxH = Math.max(MIN_FLOAT_HEIGHT, vh - 64);
+
+      if (dir.includes('e')) {
+        width = Math.max(MIN_PANEL_WIDTH, Math.min(maxW, startRect.width + dx));
+      }
+      if (dir.includes('w')) {
+        const rightEdge = startRect.x + startRect.width;
+        const proposedW = Math.max(MIN_PANEL_WIDTH, Math.min(maxW, startRect.width - dx));
+        x = Math.max(12, rightEdge - proposedW);
+        width = rightEdge - x;
+      }
+      if (dir.includes('s')) {
+        height = Math.max(MIN_FLOAT_HEIGHT, Math.min(maxH, startRect.height + dy));
+      }
+      if (dir.includes('n')) {
+        const bottomEdge = startRect.y + startRect.height;
+        const proposedH = Math.max(MIN_FLOAT_HEIGHT, Math.min(maxH, startRect.height - dy));
+        y = Math.max(52, bottomEdge - proposedH);
+        height = bottomEdge - y;
+      }
+
+      const clamped = clampFloatingRect({ x, y, width, height });
+      floatRectRef.current = clamped;
+      setFloatRect(clamped);
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setIsDragging(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      saveLayout(dockedWidthRef.current, true, floatRectRef.current);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }, []);
+
+  const handleToggleFloating = () => {
+    const nextFloating = !aiPanelFloating;
+    if (nextFloating) {
+      const aligned = clampFloatingRect({
+        ...floatRectRef.current,
+        width: Math.max(floatRectRef.current.width, dockedWidthRef.current),
+      });
+      floatRectRef.current = aligned;
+      setFloatRect(aligned);
+    }
+    setAiPanelFloating(nextFloating);
+    saveLayout(dockedWidthRef.current, nextFloating, floatRectRef.current);
+  };
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -324,40 +601,160 @@ export const AiCopilotPanel: React.FC = () => {
 
   return (
     <aside
-      className="flex w-[380px] shrink-0 flex-col border-l overflow-hidden"
-      style={{
-        backgroundColor: 'var(--bg-surface)',
-        borderColor: 'var(--border-subtle)',
-      }}
+      data-testid="ai-copilot-panel"
+      className={
+        aiPanelFloating
+          ? 'fixed z-40 flex flex-col rounded-xl border shadow-2xl'
+          : 'relative flex shrink-0 flex-col border-l'
+      }
+      style={
+        aiPanelFloating
+          ? {
+              left: `${floatRect.x}px`,
+              top: `${floatRect.y}px`,
+              width: `${floatRect.width}px`,
+              height: `${floatRect.height}px`,
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: isDragging ? 'var(--accent)' : 'var(--border-strong)',
+            }
+          : {
+              width: `${aiPanelWidth}px`,
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+            }
+      }
     >
-      {/* 头部标题 + 隐私徽章 + 关闭 */}
-      <div
-        className="px-3 pt-3 pb-2 space-y-2 border-b"
-        style={{ borderColor: 'var(--border-subtle)' }}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-semibold">
-            <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-            <span>{t(locale, 'aiTitle')}</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span
-              className="rounded px-1.5 py-0.5 text-[10px] font-medium"
-              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
-            >
-              {t(locale, 'privacyBadge')}
-            </span>
-            <button
-              type="button"
-              onClick={() => setAiCopilotOpen(false)}
-              className="rounded p-1 hover:opacity-80"
-              style={{ color: 'var(--text-muted)' }}
-              title={t(locale, 'closeBtn')}
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+      {/* 停靠模式：左侧宽度拖拽条（支持实时拉伸与双击复位） */}
+      {!aiPanelFloating && (
+        <div
+          data-testid="ai-resize-handle-left"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t(locale, 'aiResizeHandleTitle')}
+          title={t(locale, 'aiResizeHandleTitle')}
+          onPointerDown={startDockedWidthDrag}
+          onDoubleClick={resetDockedWidth}
+          className="group absolute -left-1.5 top-0 bottom-0 z-20 flex w-3 cursor-col-resize items-center justify-center select-none"
+        >
+          <div
+            className="h-full w-0.5 transition-colors"
+            style={{
+              backgroundColor: isDragging ? 'var(--accent)' : 'transparent',
+            }}
+          />
+          <div
+            className="pointer-events-none absolute flex h-9 w-2.5 items-center justify-center rounded-full opacity-0 transition-opacity group-hover:opacity-100"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border-strong)',
+              color: 'var(--text-muted)',
+              opacity: isDragging ? 1 : undefined,
+            }}
+          >
+            <GripVertical className="w-2.5 h-2.5" />
           </div>
         </div>
+      )}
+
+      {/* 浮动模式：四边 + 四角全向缩放热区 */}
+      {aiPanelFloating && (
+        <>
+          <div
+            data-testid="ai-float-resize-w"
+            onPointerDown={(e) => startFloatingResize('w', e)}
+            className="absolute -left-1.5 top-3 bottom-3 z-20 w-3 cursor-ew-resize"
+          />
+          <div
+            data-testid="ai-float-resize-e"
+            onPointerDown={(e) => startFloatingResize('e', e)}
+            className="absolute -right-1.5 top-3 bottom-3 z-20 w-3 cursor-ew-resize"
+          />
+          <div
+            data-testid="ai-float-resize-n"
+            onPointerDown={(e) => startFloatingResize('n', e)}
+            className="absolute left-3 right-3 -top-1.5 z-20 h-3 cursor-ns-resize"
+          />
+          <div
+            data-testid="ai-float-resize-s"
+            onPointerDown={(e) => startFloatingResize('s', e)}
+            className="absolute left-3 right-3 -bottom-1.5 z-20 h-3 cursor-ns-resize"
+          />
+          <div
+            data-testid="ai-float-resize-nw"
+            onPointerDown={(e) => startFloatingResize('nw', e)}
+            className="absolute -left-1.5 -top-1.5 z-30 h-3.5 w-3.5 cursor-nwse-resize"
+          />
+          <div
+            data-testid="ai-float-resize-ne"
+            onPointerDown={(e) => startFloatingResize('ne', e)}
+            className="absolute -right-1.5 -top-1.5 z-30 h-3.5 w-3.5 cursor-nesw-resize"
+          />
+          <div
+            data-testid="ai-float-resize-sw"
+            onPointerDown={(e) => startFloatingResize('sw', e)}
+            className="absolute -left-1.5 -bottom-1.5 z-30 h-3.5 w-3.5 cursor-nesw-resize"
+          />
+          <div
+            data-testid="ai-float-resize-se"
+            onPointerDown={(e) => startFloatingResize('se', e)}
+            className="absolute -right-1.5 -bottom-1.5 z-30 h-4 w-4 cursor-nwse-resize"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute right-1 bottom-1 z-10 h-2.5 w-2.5 border-r-2 border-b-2 opacity-50"
+            style={{ borderColor: 'var(--text-muted)' }}
+          />
+        </>
+      )}
+
+      <div className={`flex flex-1 min-h-0 flex-col overflow-hidden ${aiPanelFloating ? 'rounded-xl' : ''}`}>
+        {/* 头部标题 + 隐私徽章 + 浮动/停靠切换 + 关闭 */}
+        <div
+          className="px-3 pt-3 pb-2 space-y-2 border-b"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <div
+            data-testid="ai-copilot-titlebar"
+            onPointerDown={aiPanelFloating ? startFloatingMove : undefined}
+            title={aiPanelFloating ? t(locale, 'aiDragMoveTitle') : undefined}
+            className={`flex items-center justify-between gap-2 ${aiPanelFloating ? 'cursor-grab active:cursor-grabbing select-none' : ''}`}
+          >
+            <div className="flex items-center gap-1.5 text-xs font-semibold min-w-0">
+              <Sparkles className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
+              <span className="truncate">{t(locale, 'aiTitle')}</span>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <span
+                className="rounded px-1.5 py-0.5 text-[10px] font-medium"
+                style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+              >
+                {t(locale, 'privacyBadge')}
+              </span>
+              <button
+                type="button"
+                data-testid="ai-toggle-float-btn"
+                onClick={handleToggleFloating}
+                className="rounded p-1 hover:opacity-80"
+                style={{ color: aiPanelFloating ? 'var(--accent)' : 'var(--text-muted)' }}
+                title={aiPanelFloating ? t(locale, 'aiDockBtn') : t(locale, 'aiFloatBtn')}
+              >
+                {aiPanelFloating ? (
+                  <PanelRight className="w-3.5 h-3.5" />
+                ) : (
+                  <PictureInPicture2 className="w-3.5 h-3.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAiCopilotOpen(false)}
+                className="rounded p-1 hover:opacity-80"
+                style={{ color: 'var(--text-muted)' }}
+                title={t(locale, 'closeBtn')}
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
 
         {/* 紧凑型已保存 AI 供应商状态条 */}
         <div
@@ -738,6 +1135,7 @@ export const AiCopilotPanel: React.FC = () => {
           )}
         </div>
       )}
+      </div>
     </aside>
   );
 };
