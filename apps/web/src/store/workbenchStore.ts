@@ -8,6 +8,10 @@ import {
   DEFAULT_KINETICS_CONFIG,
   evaluateReferenceStability,
   runMiqeDiagnostics,
+  type AiChatResponse,
+  type AiInterpretResponse,
+  type AiSettingsPublicView,
+  type AiToolAction,
   type AnalysisConfig,
   type ChartStyleConfig,
   type DemoPresetId,
@@ -25,6 +29,24 @@ import {
   type WellRecord,
 } from '@qpcrtools/core';
 import type { Locale } from '../i18n/index.js';
+import {
+  getAiSettingsPublicView,
+  runGroundedAiBrief,
+  runGroundedAiChat,
+} from '../lib/aiBridge';
+
+export interface AiChatTurnItem {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  mode?: AiChatResponse['mode'];
+  providerUsed?: string;
+  modelUsed?: string;
+  citations?: AiChatResponse['citations'];
+  suggestedQuestions?: string[];
+  toolActions?: AiToolAction[];
+  warning?: string | null;
+}
 
 export type WorkbenchView = 'plate' | 'kinetics' | 'standard_curve' | 'ref_genes' | 'expression' | 'design';
 export type InspectorTab = 'method' | 'plot' | 'well';
@@ -116,10 +138,17 @@ interface WorkbenchState {
   selectedWellIds: string[];
   highlightedGene: string | null;
 
-  // 弹窗状态
+  // 弹窗与 AI 问答状态（严格与 QpcrProject 隔离，绝不写入 .qpcrproj）
   importModalOpen: boolean;
   exportModalOpen: boolean;
   commandPaletteOpen: boolean;
+  aiCopilotOpen: boolean;
+  aiSettingsModalOpen: boolean;
+  aiSettings: AiSettingsPublicView | null;
+  aiChatTurns: AiChatTurnItem[];
+  aiChatLoading: boolean;
+  aiBriefResult: AiInterpretResponse | null;
+  aiBriefLoading: boolean;
   toastMessage: string | null;
   mcmcImportedRows: McmcQpcrImportedRow[];
 
@@ -138,6 +167,13 @@ interface WorkbenchState {
   setImportModalOpen: (open: boolean) => void;
   setExportModalOpen: (open: boolean) => void;
   setCommandPaletteOpen: (open: boolean) => void;
+  setAiCopilotOpen: (open: boolean) => void;
+  setAiSettingsModalOpen: (open: boolean) => void;
+  hydrateAiSettings: () => Promise<void>;
+  setAiSettings: (settings: AiSettingsPublicView) => void;
+  askAiQuestion: (question: string) => Promise<void>;
+  refreshAiBrief: () => Promise<void>;
+  clearAiChat: () => void;
   showToast: (msg: string) => void;
   setMcmcImportedRows: (rows: McmcQpcrImportedRow[]) => void;
 
@@ -203,6 +239,13 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
     importModalOpen: false,
     exportModalOpen: false,
     commandPaletteOpen: false,
+    aiCopilotOpen: false,
+    aiSettingsModalOpen: false,
+    aiSettings: null,
+    aiChatTurns: [],
+    aiChatLoading: false,
+    aiBriefResult: null,
+    aiBriefLoading: false,
     toastMessage: null,
     mcmcImportedRows: [],
 
@@ -216,7 +259,122 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
       }),
     toggleLocale: () => set((s) => ({ locale: s.locale === 'zh' ? 'en' : 'zh' })),
     setLeftSidebarOpen: (leftSidebarOpen) => set({ leftSidebarOpen }),
-    setRightInspectorOpen: (rightInspectorOpen) => set({ rightInspectorOpen }),
+    setRightInspectorOpen: (rightInspectorOpen) =>
+      set((s) => ({
+        rightInspectorOpen,
+        aiCopilotOpen: rightInspectorOpen ? false : s.aiCopilotOpen,
+      })),
+    setAiCopilotOpen: (aiCopilotOpen) =>
+      set((s) => ({
+        aiCopilotOpen,
+        rightInspectorOpen: aiCopilotOpen ? false : s.rightInspectorOpen,
+      })),
+    setAiSettingsModalOpen: (aiSettingsModalOpen) => set({ aiSettingsModalOpen }),
+    hydrateAiSettings: async () => {
+      const view = await getAiSettingsPublicView();
+      set({ aiSettings: view });
+    },
+    setAiSettings: (aiSettings) => set({ aiSettings }),
+    clearAiChat: () => set({ aiChatTurns: [] }),
+    askAiQuestion: async (question) => {
+      const cleanQ = question.trim();
+      if (!cleanQ || get().aiChatLoading) return;
+      const { project, derived, activeView, locale, aiChatTurns } = get();
+      const history = aiChatTurns.map((turn) => ({ role: turn.role, content: turn.content }));
+      const userTurn: AiChatTurnItem = {
+        id: `u_${Date.now()}`,
+        role: 'user',
+        content: cleanQ,
+      };
+      set((s) => ({ aiChatTurns: [...s.aiChatTurns, userTurn], aiChatLoading: true }));
+
+      try {
+        const resp = await runGroundedAiChat(
+          {
+            project,
+            expressionPlate: derived.expressionPlate,
+            standardCurvePlate: derived.standardCurvePlate,
+            standardCurves: derived.standardCurves,
+            expressionResult: derived.expressionResult,
+            refStability: derived.refStability,
+            kineticsReport: derived.kineticsReport,
+            diagnostics: derived.diagnostics,
+          },
+          {
+            question: cleanQ,
+            scope: activeView,
+            language: locale,
+            history,
+          }
+        );
+
+        const actions = get();
+        if (resp.toolActions && resp.toolActions.length > 0) {
+          for (const act of resp.toolActions) {
+            if (act.tool === 'update_chart_style') {
+              actions.updateChartStyle(act.patch);
+            } else if (act.tool === 'update_analysis_config') {
+              actions.updateAnalysisConfig(act.patch);
+            } else if (act.tool === 'switch_view') {
+              actions.setActiveView(act.view);
+            }
+          }
+          actions.showToast(
+            locale === 'en'
+              ? 'Applied AI workbench adjustment (Cmd/Ctrl+Z to undo)'
+              : '已应用 AI 调整指令（按 ⌘Z 可撤销）'
+          );
+        }
+
+        const assistantTurn: AiChatTurnItem = {
+          id: `a_${Date.now()}`,
+          role: 'assistant',
+          content: resp.answer,
+          mode: resp.mode,
+          providerUsed: resp.providerUsed,
+          modelUsed: resp.modelUsed,
+          citations: resp.citations,
+          suggestedQuestions: resp.suggestedQuestions,
+          toolActions: resp.toolActions,
+          warning: resp.warning,
+        };
+        set((s) => ({ aiChatTurns: [...s.aiChatTurns, assistantTurn], aiChatLoading: false }));
+      } catch (err) {
+        const errTurn: AiChatTurnItem = {
+          id: `err_${Date.now()}`,
+          role: 'assistant',
+          content: err instanceof Error ? err.message : String(err),
+          mode: 'local_grounded_qa',
+        };
+        set((s) => ({ aiChatTurns: [...s.aiChatTurns, errTurn], aiChatLoading: false }));
+      }
+    },
+    refreshAiBrief: async () => {
+      if (get().aiBriefLoading) return;
+      const { project, derived, activeView, locale } = get();
+      set({ aiBriefLoading: true });
+      try {
+        const resp = await runGroundedAiBrief(
+          {
+            project,
+            expressionPlate: derived.expressionPlate,
+            standardCurvePlate: derived.standardCurvePlate,
+            standardCurves: derived.standardCurves,
+            expressionResult: derived.expressionResult,
+            refStability: derived.refStability,
+            kineticsReport: derived.kineticsReport,
+            diagnostics: derived.diagnostics,
+          },
+          {
+            scope: activeView,
+            language: locale,
+          }
+        );
+        set({ aiBriefResult: resp, aiBriefLoading: false });
+      } catch {
+        set({ aiBriefLoading: false });
+      }
+    },
     setDiagnosticsExpanded: (diagnosticsExpanded) => set({ diagnosticsExpanded }),
     setPlateColorMode: (plateColorMode) => set({ plateColorMode }),
     setSelectedWellIds: (selectedWellIds) => set({ selectedWellIds }),
@@ -246,6 +404,8 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
         redoStack: [],
         dirty: false,
         selectedWellIds: [],
+        aiChatTurns: [],
+        aiBriefResult: null,
         toastMessage: `Loaded project: ${project.name}`,
       }),
 
@@ -258,6 +418,8 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
         redoStack: [],
         dirty: false,
         selectedWellIds: [],
+        aiChatTurns: [],
+        aiBriefResult: null,
         toastMessage: `Loaded demo: ${proj.name}`,
       });
     },

@@ -14,7 +14,9 @@ import {
   PanelRight,
   Redo2,
   Save,
+  Settings,
   ShieldCheck,
+  Sparkles,
   Sun,
   TrendingUp,
   Undo2,
@@ -42,6 +44,8 @@ export const TitleBar: React.FC = () => {
   const locale = useWorkbenchStore((s) => s.locale);
   const leftOpen = useWorkbenchStore((s) => s.leftSidebarOpen);
   const rightOpen = useWorkbenchStore((s) => s.rightInspectorOpen);
+  const aiCopilotOpen = useWorkbenchStore((s) => s.aiCopilotOpen);
+  const aiSettings = useWorkbenchStore((s) => s.aiSettings);
   const canUndo = useWorkbenchStore((s) => s.undoStack.length > 0);
   const canRedo = useWorkbenchStore((s) => s.redoStack.length > 0);
 
@@ -50,6 +54,8 @@ export const TitleBar: React.FC = () => {
   const toggleLocale = useWorkbenchStore((s) => s.toggleLocale);
   const setLeftOpen = useWorkbenchStore((s) => s.setLeftSidebarOpen);
   const setRightOpen = useWorkbenchStore((s) => s.setRightInspectorOpen);
+  const setAiCopilotOpen = useWorkbenchStore((s) => s.setAiCopilotOpen);
+  const setAiSettingsModalOpen = useWorkbenchStore((s) => s.setAiSettingsModalOpen);
   const setImportModalOpen = useWorkbenchStore((s) => s.setImportModalOpen);
   const setExportModalOpen = useWorkbenchStore((s) => s.setExportModalOpen);
   const setCommandPaletteOpen = useWorkbenchStore((s) => s.setCommandPaletteOpen);
@@ -108,7 +114,7 @@ export const TitleBar: React.FC = () => {
             className="text-xs font-medium px-1.5 py-0.5 rounded tabular-nums"
             style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
           >
-            2.4
+            2.5
           </span>
         </div>
 
@@ -214,6 +220,37 @@ export const TitleBar: React.FC = () => {
         >
           <Download className="w-3.5 h-3.5" />
           <span>{t(locale, 'exportBundle')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setAiCopilotOpen(!aiCopilotOpen)}
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border hover:opacity-90 whitespace-nowrap transition-colors"
+          style={{
+            backgroundColor: aiCopilotOpen ? 'var(--accent-soft)' : 'var(--bg-elevated)',
+            borderColor: aiCopilotOpen ? 'var(--accent)' : 'var(--border-subtle)',
+            color: aiCopilotOpen ? 'var(--accent)' : 'var(--text-primary)',
+          }}
+          title={`${t(locale, 'aiTitle')} (⌘J)`}
+        >
+          <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+          <span>{t(locale, 'aiToggleBtn')}</span>
+          <span
+            className="inline-block w-1.5 h-1.5 rounded-full"
+            style={{
+              backgroundColor: aiSettings?.configured ? 'var(--success)' : 'var(--text-muted)',
+            }}
+          />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setAiSettingsModalOpen(true)}
+          className="p-1.5 rounded-md hover:opacity-80"
+          style={{ color: 'var(--text-secondary)' }}
+          title={t(locale, 'settingsModalTitle')}
+        >
+          <Settings className="w-4 h-4" />
         </button>
 
         <button

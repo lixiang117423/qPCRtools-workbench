@@ -1,6 +1,6 @@
 {
   "name": "@qpcrtools/mcp",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Model Context Protocol (MCP) stdio server exposing qPCRtools Workbench MIQE 2.0 analysis engine to AI agents",
   "private": true,
   "type": "module",

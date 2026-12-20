@@ -9,6 +9,11 @@ pub fn run() {
             commands::get_app_info,
             commands::save_file_bytes,
             commands::open_project_file,
+            commands::ai_http_request,
+            commands::load_ai_settings,
+            commands::save_ai_settings,
+            commands::load_models_dev_cache,
+            commands::save_models_dev_cache,
         ])
         .run(tauri::generate_context!())
         .expect("error while running qPCRtools Workbench");

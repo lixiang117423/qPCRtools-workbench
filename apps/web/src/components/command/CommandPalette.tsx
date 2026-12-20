@@ -10,6 +10,8 @@ export const CommandPalette: React.FC = () => {
   const toggleLocale = useWorkbenchStore((s) => s.toggleLocale);
   const setImportModalOpen = useWorkbenchStore((s) => s.setImportModalOpen);
   const setExportModalOpen = useWorkbenchStore((s) => s.setExportModalOpen);
+  const setAiCopilotOpen = useWorkbenchStore((s) => s.setAiCopilotOpen);
+  const setAiSettingsModalOpen = useWorkbenchStore((s) => s.setAiSettingsModalOpen);
   const syncEfficiencies = useWorkbenchStore((s) => s.syncStandardCurvesToLibrary);
   const loadDemoPreset = useWorkbenchStore((s) => s.loadDemoPreset);
   const saveSnapshot = useWorkbenchStore((s) => s.saveAnalysisSnapshot);
@@ -24,6 +26,8 @@ export const CommandPalette: React.FC = () => {
       { id: 'v_exp', label: 'View: Expression & Statistical Results', run: () => setActiveView('expression') },
       { id: 'import', label: 'Import: Open Multi-Instrument Import Wizard', run: () => setImportModalOpen(true) },
       { id: 'export', label: 'Export: Open Publication Export Center', run: () => setExportModalOpen(true) },
+      { id: 'ai_chat', label: 'AI: Toggle Grounded AI Q&A Copilot (⌘J)', run: () => setAiCopilotOpen(!useWorkbenchStore.getState().aiCopilotOpen) },
+      { id: 'ai_settings', label: 'AI: Open AI Provider Settings', run: () => setAiSettingsModalOpen(true) },
       { id: 'sync_eff', label: 'Action: Sync Valid Standard Curve Efficiencies to Library', run: () => syncEfficiencies() },
       { id: 'snap', label: 'Action: Save Analysis Snapshot', run: () => saveSnapshot() },
       { id: 'demo_rice', label: 'Demo [96-well]: Rice Defense Dual-Plate (Pfaffl + Std Curve)', run: () => loadDemoPreset('rice_stress') },
@@ -33,7 +37,7 @@ export const CommandPalette: React.FC = () => {
       { id: 'theme', label: 'Preferences: Toggle Light / Dark Theme', run: () => toggleTheme() },
       { id: 'lang', label: 'Preferences: Toggle Chinese / English UI', run: () => toggleLocale() },
     ],
-    [setActiveView, setImportModalOpen, setExportModalOpen, syncEfficiencies, saveSnapshot, loadDemoPreset, toggleTheme, toggleLocale]
+    [setActiveView, setImportModalOpen, setExportModalOpen, setAiCopilotOpen, setAiSettingsModalOpen, syncEfficiencies, saveSnapshot, loadDemoPreset, toggleTheme, toggleLocale]
   );
 
   if (!open) return null;

@@ -18,7 +18,9 @@ Pre-built native desktop installers are compiled automatically via GitHub Action
 
 ---
 
-## Key Capabilities (v2.4.0)
+## Key Capabilities (v2.5.0)
+
+- **Grounded AI Q&A Copilot & 16-Provider Settings**: Built-in right-hand AI Copilot (`⌘J`) with zero-hallucination whole-project qPCR Q&A, scope-aware Module Briefs, undoable (`⌘Z`) natural-language chart/method tweaks, 16 categorized AI provider presets (DeepSeek, Qwen, GLM, Kimi, Doubao, SiliconFlow, MiniMax, OpenAI, Anthropic, Gemini, OpenRouter, Groq, xAI, local Magpie/Ollama, Custom Relay), Magpie-style live model discovery + `models.dev` 24h catalog sync, Tauri zero-CORS HTTP proxy with POSIX `0600` local key storage (`~/.qpcrtools/ai-settings.json`, never exported in `.qpcrproj`), and strict raw-fluorescence privacy guardrails.
 
 - **Raw Cq-Only Import & Interactive Well Metadata Editor**: Import bare `Well,Cq` files, 96/384-well Cq matrices, or raw instrument exports without a metadata sheet, then edit `Gene`, `Group`, `BioRep`, `TechRep`, `Sample Name`, `Role`, `Concentration`, `Factor2`, `Block ID`, and `Cq` directly on the plate canvas, in the Well Inspector (with one-click **Auto-Fill BioRep × TechRep** and **Standard Dilution Series**), or inline in the Well Records table, plus full Layout CSV export.
 - **AI Agents MCP Interface (`@qpcrtools/mcp`)**: Zero-dependency, standards-compliant **Model Context Protocol (MCP)** stdio JSON-RPC 2.0 server exposing 8 full-pipeline tools (`qpcr_parse_plate`, `qpcr_edit_wells`, `qpcr_analyze_kinetics`, `qpcr_standard_curve`, `qpcr_ref_stability`, `qpcr_quantify_expression`, `qpcr_design_planner`, `qpcr_export_report`) and 3 resources for **Antigravity**, **Claude Desktop**, **Cursor**, and **Codex CLI**. See [packages/qpcr-mcp/README.md](packages/qpcr-mcp/README.md).

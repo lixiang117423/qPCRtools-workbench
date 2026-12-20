@@ -30,3 +30,8 @@ export * from './export/html-report.js';
 export * from './export/r-script-export.js';
 export * from './export/mcmc-qpcr-bridge.js';
 export * from './project/examples.js';
+export * from './ai/types.js';
+export * from './ai/providers.js';
+export * from './ai/catalog.js';
+export * from './ai/client.js';
+export * from './ai/qa-engine.js';
